@@ -28,6 +28,7 @@ import com.google.gerrit.k8s.operator.api.model.shared.GlobalRefDbConfig.RefData
 import com.google.gerrit.k8s.operator.api.model.shared.IndexType;
 import com.google.gerrit.k8s.operator.api.model.shared.IngressConfig;
 import com.google.gerrit.k8s.operator.api.model.shared.RemoteIndexConfig;
+import com.google.gerrit.k8s.operator.components.AdditionalCaCerts;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -271,7 +272,14 @@ public class GerritConfigBuilder extends ConfigBuilder {
 
   private static RequiredOption<Set<String>> javaOptions(Gerrit gerrit) {
     Set<String> javaOptions = new HashSet<>();
-    javaOptions.add("-Djavax.net.ssl.trustStore=/var/gerrit/etc/keystore");
+    if (AdditionalCaCerts.isEnabled(gerrit.getSpec().getAdditionalCaCerts())) {
+      javaOptions.add("-Djavax.net.ssl.trustStore=" + AdditionalCaCerts.TRUSTSTORE_PATH);
+      javaOptions.add(
+          "-Djavax.net.ssl.trustStorePassword=" + AdditionalCaCerts.TRUSTSTORE_PASSWORD);
+      javaOptions.add("-Djavax.net.ssl.trustStoreType=PKCS12");
+    } else {
+      javaOptions.add("-Djavax.net.ssl.trustStore=/var/gerrit/etc/keystore");
+    }
     javaOptions.add("-Djava.io.tmpdir=/var/gerrit/tmp/java");
     if (gerrit.getSpec().isHighlyAvailablePrimary()) {
       javaOptions.add("-Djava.net.preferIPv4Stack=true");

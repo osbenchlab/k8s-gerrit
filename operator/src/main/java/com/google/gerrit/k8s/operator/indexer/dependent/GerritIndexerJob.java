@@ -19,8 +19,10 @@ import com.google.gerrit.k8s.operator.api.model.gerrit.GerritTemplate;
 import com.google.gerrit.k8s.operator.api.model.gerrit.GerritTemplateSpec.GerritMode;
 import com.google.gerrit.k8s.operator.api.model.indexer.GerritIndexer;
 import com.google.gerrit.k8s.operator.api.model.indexer.GerritIndexerSpec;
+import com.google.gerrit.k8s.operator.api.model.shared.AdditionalCaCertsConfig;
 import com.google.gerrit.k8s.operator.api.model.shared.IndexType;
 import com.google.gerrit.k8s.operator.cluster.GerritClusterLabelFactory;
+import com.google.gerrit.k8s.operator.components.AdditionalCaCerts;
 import com.google.gerrit.k8s.operator.components.GerritSecurityContext;
 import com.google.gerrit.k8s.operator.gerrit.dependent.GerritInitConfigMap;
 import com.google.gerrit.k8s.operator.indexer.GerritIndexerReconciler;
@@ -93,7 +95,7 @@ public class GerritIndexerJob
             gerritCluster.getSpec().getContainerImages().getImagePullSecrets())
         .withRestartPolicy("OnFailure")
         .withSecurityContext(GerritSecurityContext.forPod())
-        .withInitContainers(buildGerritInitContainer(indexerSpec, gerritCluster))
+        .withInitContainers(buildInitContainers(indexerSpec, gerritCluster))
         .withContainers(buildGerritIndexerContainer(indexerSpec, gerritCluster))
         .withVolumes(buildVolumes(gerritIndexer, gerritCluster))
         .endSpec()
@@ -120,21 +122,53 @@ public class GerritIndexerJob
     return String.format("gerrit-indexer-%s", gerritIndexerName);
   }
 
+  private List<Container> buildInitContainers(
+      GerritIndexerSpec indexerSpec, GerritCluster gerritCluster) {
+    List<Container> initContainers = new ArrayList<>();
+    if (AdditionalCaCerts.isEnabled(getAdditionalCaCerts(gerritCluster))) {
+      initContainers.add(
+          AdditionalCaCerts.certInitContainer(
+              gerritCluster
+                  .getSpec()
+                  .getContainerImages()
+                  .getGerritImages()
+                  .getFullImageName("gerrit-init"),
+              gerritCluster.getSpec().getContainerImages().getImagePullPolicy()));
+    }
+    initContainers.add(buildGerritInitContainer(indexerSpec, gerritCluster));
+    return initContainers;
+  }
+
   private Container buildGerritInitContainer(
       GerritIndexerSpec indexerSpec, GerritCluster gerritCluster) {
-    return new ContainerBuilder()
-        .withName("gerrit-init")
-        .withSecurityContext(GerritSecurityContext.forContainer())
-        .withImage(
-            gerritCluster
-                .getSpec()
-                .getContainerImages()
-                .getGerritImages()
-                .getFullImageName("gerrit-init"))
-        .withImagePullPolicy(gerritCluster.getSpec().getContainerImages().getImagePullPolicy())
-        .withResources(indexerSpec.getResources())
-        .withVolumeMounts(buildGerritInitVolumeMounts(indexerSpec))
-        .build();
+    ContainerBuilder builder =
+        new ContainerBuilder()
+            .withName("gerrit-init")
+            .withSecurityContext(GerritSecurityContext.forContainer())
+            .withImage(
+                gerritCluster
+                    .getSpec()
+                    .getContainerImages()
+                    .getGerritImages()
+                    .getFullImageName("gerrit-init"))
+            .withImagePullPolicy(gerritCluster.getSpec().getContainerImages().getImagePullPolicy())
+            .withResources(indexerSpec.getResources())
+            .withVolumeMounts(buildGerritInitVolumeMounts(indexerSpec, gerritCluster));
+    if (AdditionalCaCerts.isEnabled(getAdditionalCaCerts(gerritCluster))) {
+      builder.withEnv(AdditionalCaCerts.envVars(List.of()));
+    }
+    return builder.build();
+  }
+
+  private static AdditionalCaCertsConfig getAdditionalCaCerts(GerritCluster gerritCluster) {
+    AdditionalCaCertsConfig additionalCaCerts = gerritCluster.getSpec().getAdditionalCaCerts();
+    for (GerritTemplate gerrit : gerritCluster.getSpec().getGerrits()) {
+      if (gerrit.getSpec().getMode().equals(GerritMode.PRIMARY)
+          && gerrit.getSpec().getAdditionalCaCerts() != null) {
+        additionalCaCerts = gerrit.getSpec().getAdditionalCaCerts();
+      }
+    }
+    return additionalCaCerts;
   }
 
   private Container buildGerritIndexerContainer(
@@ -151,7 +185,10 @@ public class GerritIndexerJob
                     .getFullImageName("gerrit-indexer"))
             .withImagePullPolicy(gerritCluster.getSpec().getContainerImages().getImagePullPolicy())
             .withResources(indexerSpec.getResources())
-            .withVolumeMounts(buildGerritIndexerVolumeMounts(indexerSpec));
+            .withVolumeMounts(buildGerritIndexerVolumeMounts(indexerSpec, gerritCluster));
+    if (AdditionalCaCerts.isEnabled(getAdditionalCaCerts(gerritCluster))) {
+      builder.withEnv(AdditionalCaCerts.envVars(List.of()));
+    }
 
     if (indexerSpec.getIndex().getType() == IndexType.LUCENE) {
       builder.withArgs("--output", "/indexes");
@@ -160,7 +197,8 @@ public class GerritIndexerJob
     return builder.build();
   }
 
-  private List<VolumeMount> buildGerritInitVolumeMounts(GerritIndexerSpec indexerSpec) {
+  private List<VolumeMount> buildGerritInitVolumeMounts(
+      GerritIndexerSpec indexerSpec, GerritCluster gerritCluster) {
     List<VolumeMount> volumeMounts = new ArrayList<>();
 
     volumeMounts.add(
@@ -184,12 +222,13 @@ public class GerritIndexerJob
               .withMountPath(SECRET_MOUNT_PATH)
               .build());
     }
-    volumeMounts.addAll(buildCommonVolumeMounts(indexerSpec));
+    volumeMounts.addAll(buildCommonVolumeMounts(indexerSpec, gerritCluster));
 
     return volumeMounts;
   }
 
-  private List<VolumeMount> buildGerritIndexerVolumeMounts(GerritIndexerSpec indexerSpec) {
+  private List<VolumeMount> buildGerritIndexerVolumeMounts(
+      GerritIndexerSpec indexerSpec, GerritCluster gerritCluster) {
     List<VolumeMount> volumeMounts = new ArrayList<>();
 
     if (indexerSpec.getIndex().getType() == IndexType.LUCENE) {
@@ -208,12 +247,13 @@ public class GerritIndexerJob
               .withMountPath(SECRET_MOUNT_PATH)
               .build());
     }
-    volumeMounts.addAll(buildCommonVolumeMounts(indexerSpec));
+    volumeMounts.addAll(buildCommonVolumeMounts(indexerSpec, gerritCluster));
 
     return volumeMounts;
   }
 
-  private List<VolumeMount> buildCommonVolumeMounts(GerritIndexerSpec indexerSpec) {
+  private List<VolumeMount> buildCommonVolumeMounts(
+      GerritIndexerSpec indexerSpec, GerritCluster gerritCluster) {
     List<VolumeMount> volumeMounts = new ArrayList<>();
 
     volumeMounts.add(
@@ -234,6 +274,10 @@ public class GerritIndexerJob
             .withName("gerrit-config")
             .withMountPath("/var/mnt/etc/config")
             .build());
+
+    if (AdditionalCaCerts.isEnabled(getAdditionalCaCerts(gerritCluster))) {
+      volumeMounts.add(AdditionalCaCerts.volumeMount());
+    }
 
     String siteSubPath = indexerSpec.getStorage().getSite().getSubPath();
     volumeMounts.add(
@@ -341,6 +385,9 @@ public class GerritIndexerJob
                 .endSecret()
                 .build());
       }
+    }
+    if (AdditionalCaCerts.isEnabled(getAdditionalCaCerts(gerritCluster))) {
+      volumes.add(AdditionalCaCerts.volume(getAdditionalCaCerts(gerritCluster)));
     }
     volumes.add(
         new VolumeBuilder()

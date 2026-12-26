@@ -183,10 +183,7 @@ class GerritRemoteIndexer(GerritAbstractReindexer):
     def _get_indices(self):
         engine_config = self._get_config()
         url = f"{engine_config['server']}/{engine_config['prefix']}*"
-        try:
-            response = requests.get(url)
-        except requests.exceptions.SSLError:
-            response = requests.get(url, verify=self.init_config.ca_cert_path)
+        response = requests.get(url, verify=self.init_config.ca_cert_path)
 
         es_indices = {}
         for index, _ in response.json().items():

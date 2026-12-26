@@ -17,6 +17,7 @@ package com.google.gerrit.k8s.operator.api.model.gerrit;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.google.gerrit.k8s.operator.Constants.ClusterMode;
 import com.google.gerrit.k8s.operator.OperatorContext;
+import com.google.gerrit.k8s.operator.api.model.shared.AdditionalCaCertsConfig;
 import com.google.gerrit.k8s.operator.api.model.shared.HttpSshServiceConfig;
 import io.fabric8.kubernetes.api.model.Affinity;
 import io.fabric8.kubernetes.api.model.EnvVar;
@@ -58,6 +59,7 @@ public class GerritTemplateSpec {
   private Map<String, String> configFiles = new HashMap<>();
   private List<EnvVar> envVars = List.of();
   private String secretRef;
+  private AdditionalCaCertsConfig additionalCaCerts;
   private GerritMode mode = GerritMode.PRIMARY;
 
   private GerritDebugConfig debug = new GerritDebugConfig();
@@ -90,6 +92,7 @@ public class GerritTemplateSpec {
     this.configFiles = templateSpec.configFiles;
     this.envVars = templateSpec.envVars;
     this.secretRef = templateSpec.secretRef;
+    this.additionalCaCerts = templateSpec.additionalCaCerts;
     this.mode = templateSpec.mode;
 
     this.debug = templateSpec.debug;
@@ -258,6 +261,14 @@ public class GerritTemplateSpec {
     this.secretRef = secretRef;
   }
 
+  public AdditionalCaCertsConfig getAdditionalCaCerts() {
+    return additionalCaCerts;
+  }
+
+  public void setAdditionalCaCerts(AdditionalCaCertsConfig additionalCaCerts) {
+    this.additionalCaCerts = additionalCaCerts;
+  }
+
   public GerritMode getMode() {
     return mode;
   }
@@ -289,6 +300,7 @@ public class GerritTemplateSpec {
   @Override
   public int hashCode() {
     return Objects.hash(
+        additionalCaCerts,
         affinity,
         configFiles,
         debug,
@@ -318,7 +330,8 @@ public class GerritTemplateSpec {
     if (obj == null) return false;
     if (getClass() != obj.getClass()) return false;
     GerritTemplateSpec other = (GerritTemplateSpec) obj;
-    return Objects.equals(affinity, other.affinity)
+    return Objects.equals(additionalCaCerts, other.additionalCaCerts)
+        && Objects.equals(affinity, other.affinity)
         && Objects.equals(configFiles, other.configFiles)
         && Objects.equals(envVars, other.envVars)
         && Objects.equals(debug, other.debug)
@@ -381,6 +394,8 @@ public class GerritTemplateSpec {
         + envVars
         + ", secretRef="
         + secretRef
+        + ", additionalCaCerts="
+        + additionalCaCerts
         + ", mode="
         + mode
         + ", debug="

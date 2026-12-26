@@ -54,8 +54,19 @@ class InitConfig:
         if "pluginCacheDir" in config and config["pluginCacheDir"]:
             self.plugin_cache_dir = config["pluginCacheDir"]
 
-        if "caCertPath" in config:
+        if "caCertPath" in config and config["caCertPath"]:
             self.ca_cert_path = config["caCertPath"]
+            if isinstance(self.ca_cert_path, str) and not os.path.exists(
+                self.ca_cert_path
+            ):
+                # A configured path that does not exist (e.g. no CA file was
+                # mounted) must not break verification of public CAs.
+                self.ca_cert_path = True
+        elif os.path.exists("/var/config/ca.crt"):
+            # Backward compatibility: a CA file mounted at the well-known
+            # location (e.g. by the indexer job) is used if no path is
+            # configured explicitly.
+            self.ca_cert_path = "/var/config/ca.crt"
 
         self.is_ha = "highAvailability" in config and config["highAvailability"]
 

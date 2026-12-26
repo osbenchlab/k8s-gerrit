@@ -38,6 +38,7 @@
   - [BrokerType](#brokertype)
   - [KafkaConfig](#kafkaconfig)
   - [FluentBitSidecarConfig](#fluentbitsidecarconfig)
+  - [AdditionalCaCertsConfig](#additionalcacertsconfig)
   - [GerritTemplate](#gerrittemplate)
   - [GerritTemplateSpec](#gerrittemplatespec)
   - [GerritProbe](#gerritprobe)
@@ -88,7 +89,7 @@ inherited fields.
 ---
 
 **Group**: gerritoperator.google.com \
-**Version**: v1beta20 \
+**Version**: v1beta21 \
 **Kind**: GerritCluster
 
 ---
@@ -105,7 +106,7 @@ inherited fields.
 Example:
 
 ```yaml
-apiVersion: "gerritoperator.google.com/v1beta20"
+apiVersion: "gerritoperator.google.com/v1beta21"
 kind: GerritCluster
 metadata:
   name: gerrit
@@ -428,7 +429,7 @@ spec:
 ---
 
 **Group**: gerritoperator.google.com \
-**Version**: v1beta20 \
+**Version**: v1beta21 \
 **Kind**: Gerrit
 
 ---
@@ -445,7 +446,7 @@ spec:
 Example:
 
 ```yaml
-apiVersion: "gerritoperator.google.com/v1beta20"
+apiVersion: "gerritoperator.google.com/v1beta21"
 kind: Gerrit
 metadata:
   name: gerrit
@@ -659,7 +660,7 @@ spec:
 ---
 
 **Group**: gerritoperator.google.com \
-**Version**: v1beta20 \
+**Version**: v1beta21 \
 **Kind**: Receiver
 
 ---
@@ -676,7 +677,7 @@ spec:
 Example:
 
 ```yaml
-apiVersion: "gerritoperator.google.com/v1beta20"
+apiVersion: "gerritoperator.google.com/v1beta21"
 kind: Receiver
 metadata:
   name: receiver
@@ -787,7 +788,7 @@ spec:
 ---
 
 **Group**: gerritoperator.google.com \
-**Version**: v1beta20 \
+**Version**: v1beta21 \
 **Kind**: GitGarbageCollection
 
 ---
@@ -804,7 +805,7 @@ spec:
 Example:
 
 ```yaml
-apiVersion: "gerritoperator.google.com/v1beta20"
+apiVersion: "gerritoperator.google.com/v1beta21"
 kind: GitGarbageCollection
 metadata:
   name: gitgc
@@ -848,7 +849,7 @@ spec:
 ---
 
 **Group**: gerritoperator.google.com \
-**Version**: v1beta20 \
+**Version**: v1beta21 \
 **Kind**: GerritNetwork
 
 ---
@@ -864,7 +865,7 @@ spec:
 Example:
 
 ```yaml
-apiVersion: "gerritoperator.google.com/v1beta20"
+apiVersion: "gerritoperator.google.com/v1beta21"
 kind: GerritNetwork
 metadata:
   name: gerrit-network
@@ -898,7 +899,7 @@ spec:
 ---
 
 **Group**: gerritoperator.google.com \
-**Version**: v1beta20 \
+**Version**: v1beta21 \
 **Kind**: IncomingReplicationTask
 
 ---
@@ -914,7 +915,7 @@ spec:
 Example:
 
 ```yaml
-apiVersion: "gerritoperator.google.com/v1beta20"
+apiVersion: "gerritoperator.google.com/v1beta21"
 kind: IncomingReplicationTask
 metadata:
   name: incoming-repl-task
@@ -973,7 +974,7 @@ spec:
 ---
 
 **Group**: gerritoperator.google.com \
-**Version**: v1beta20 \
+**Version**: v1beta21 \
 **Kind**: GerritIndexer
 
 ---
@@ -989,7 +990,7 @@ spec:
 Example:
 
 ```yaml
-apiVersion: "gerritoperator.google.com/v1beta20"
+apiVersion: "gerritoperator.google.com/v1beta21"
 kind: GerritIndexer
 metadata:
   name: gerrit-indexer
@@ -1057,6 +1058,7 @@ spec:
 | `gerrits` | [`GerritTemplate`](#gerrittemplate)-Array | A list of Gerrit instances to be installed in the GerritCluster. Only a single primary Gerrit and a single Gerrit Replica is permitted. |
 | `receiver` | [`ReceiverTemplate`](#receivertemplate) | A Receiver instance to be installed in the GerritCluster. |
 | `scheduledTasks` | [`ScheduledTasks`](#scheduledtasks) | Scheduled tasks to install into the GerritCluster |
+| `additionalCaCerts` | [`AdditionalCaCertsConfig`](#additionalcacertsconfig) | Additional CA certificates trusted by all Gerrit instances in the cluster (optional). Can be overridden per Gerrit template. |
 
 ## GerritClusterStatus
 
@@ -1291,6 +1293,16 @@ The input and file name label is always configured by the operator.
 | `image` | `String` | Fluent Bit image from docker (default: `fluent/fluent-bit:latest`) |
 | `config` | `String` | Additional config for fluent bit. [Available options](https://docs.fluentbit.io/manual/administration/configuring-fluent-bit/classic-mode/configuration-file) |
 
+## AdditionalCaCertsConfig
+
+Additional CA certificates (PEM) that are trusted in addition to the public
+CA certificates shipped with the container images.
+
+| Field | Type | Description |
+|---|---|---|
+| `secretRef` | `String` | Name of the secret containing the additional CA certificates |
+| `key` | `String` | Key in the secret holding the PEM bundle (default: `ca.crt`) |
+
 ## GerritTemplate
 
 | Field | Type | Description |
@@ -1321,6 +1333,7 @@ The input and file name label is always configured by the operator.
 | `configFiles` | `Map<String, String>` | Configuration files for Gerrit that will be mounted into the Gerrit site's etc-directory (gerrit.config is mandatory) |
 | `envVars` |  [`List<EnvVar>`](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.23/#envvar-v1-core) | Environment variables that will be set in the pod. (optional) |
 | `secretRef` | `String` | Name of secret containing configuration files, e.g. secure.config, that will be mounted into the Gerrit site's etc-directory (optional) |
+| `additionalCaCerts` | [`AdditionalCaCertsConfig`](#additionalcacertsconfig) | Additional CA certificates trusted by Java, Python and curl in the gerrit and gerrit-init containers (optional). Overrides the cluster-level default. |
 | `mode` | [`GerritMode`](#gerritmode) | In which mode Gerrit should be run. (default: PRIMARY) |
 | `debug` | [`GerritDebugConfig`](#gerritdebugconfig) | Enable the debug-mode for Gerrit |
 

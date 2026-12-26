@@ -81,6 +81,9 @@ public class GerritTemplate implements KubernetesResource {
     gerritSpec.setServerId(getServerId(gerritCluster));
     gerritSpec.setFluentBitSidecar(gerritCluster.getSpec().getFluentBitSidecar());
     gerritSpec.setIndex(gerritCluster.getSpec().getIndex());
+    if (gerritSpec.getAdditionalCaCerts() == null) {
+      gerritSpec.setAdditionalCaCerts(gerritCluster.getSpec().getAdditionalCaCerts());
+    }
 
     if (gerritCluster.getSpec().getGerrits().stream()
         .anyMatch(g -> g.getSpec().getMode().equals(GerritMode.PRIMARY))) {

@@ -24,6 +24,7 @@ import com.google.gerrit.k8s.operator.api.model.gerrit.GerritModuleData;
 import com.google.gerrit.k8s.operator.api.model.shared.ContainerImageConfig;
 import com.google.gerrit.k8s.operator.api.model.shared.NfsWorkaroundConfig;
 import com.google.gerrit.k8s.operator.cluster.GerritClusterLabelFactory;
+import com.google.gerrit.k8s.operator.components.AdditionalCaCerts;
 import com.google.gerrit.k8s.operator.components.GerritSecurityContext;
 import com.google.gerrit.k8s.operator.gerrit.GerritReconciler;
 import com.google.gerrit.k8s.operator.util.CRUDReconcileAddKubernetesDependentResource;
@@ -84,7 +85,7 @@ public class GerritStatefulSet
           new ContainerBuilder()
               .withName("fluentbit-logger")
               .withSecurityContext(GerritSecurityContext.forContainer())
-              .withEnv(getEnvVars(gerrit))
+              .withEnv(getEnvVars(gerrit, false))
               .withImagePullPolicy(gerrit.getSpec().getContainerImages().getImagePullPolicy())
               .withImage(gerrit.getSpec().getFluentBitSidecar().getImage())
               .addAllToVolumeMounts(getFluentbitVolumeMounts(gerrit))
@@ -108,6 +109,17 @@ public class GerritStatefulSet
       } else {
         initContainers.add(GerritCluster.createNfsInitContainer(hasIdmapdConfig, images));
       }
+    }
+
+    if (AdditionalCaCerts.isEnabled(gerrit.getSpec().getAdditionalCaCerts())) {
+      initContainers.add(
+          AdditionalCaCerts.certInitContainer(
+              gerrit
+                  .getSpec()
+                  .getContainerImages()
+                  .getGerritImages()
+                  .getFullImageName("gerrit-init"),
+              gerrit.getSpec().getContainerImages().getImagePullPolicy()));
     }
 
     Map<String, String> replicaSetAnnotations = new HashMap<>();
@@ -266,6 +278,10 @@ public class GerritStatefulSet
             .endConfigMap()
             .build());
 
+    if (AdditionalCaCerts.isEnabled(gerrit.getSpec().getAdditionalCaCerts())) {
+      volumes.add(AdditionalCaCerts.volume(gerrit.getSpec().getAdditionalCaCerts()));
+    }
+
     volumes.add(
         new VolumeBuilder()
             .withName(gerrit.getSpec().getSecretRef())
@@ -353,6 +369,10 @@ public class GerritStatefulSet
             .withMountPath("/var/mnt/etc/secret")
             .build());
 
+    if (AdditionalCaCerts.isEnabled(gerrit.getSpec().getAdditionalCaCerts())) {
+      volumeMounts.add(AdditionalCaCerts.volumeMount());
+    }
+
     if (isInitContainer) {
       volumeMounts.add(
           new VolumeMountBuilder()
@@ -425,9 +445,17 @@ public class GerritStatefulSet
   }
 
   private List<EnvVar> getEnvVars(Gerrit gerrit) {
+    return getEnvVars(gerrit, true);
+  }
+
+  private List<EnvVar> getEnvVars(Gerrit gerrit, boolean includeAdditionalCaCerts) {
     List<EnvVar> envVars = new ArrayList<>();
     envVars.add(getPodNameEnvVar());
     envVars.addAll(gerrit.getSpec().getEnvVars());
+    if (includeAdditionalCaCerts
+        && AdditionalCaCerts.isEnabled(gerrit.getSpec().getAdditionalCaCerts())) {
+      envVars = AdditionalCaCerts.envVars(envVars);
+    }
 
     if (gerrit.getSpec().isHighlyAvailablePrimary()) {
       envVars.add(
@@ -474,8 +502,22 @@ public class GerritStatefulSet
   }
 
   public boolean wasSecretUpdated(Gerrit gerrit, Context<Gerrit> context) {
-    String secretName = gerrit.getSpec().getSecretRef();
-    Optional<Secret> gerritSecret =
+    if (wasSecretUpdated(gerrit, context, gerrit.getSpec().getSecretRef())) {
+      return true;
+    }
+    if (AdditionalCaCerts.isEnabled(gerrit.getSpec().getAdditionalCaCerts())
+        && wasSecretUpdated(
+            gerrit, context, gerrit.getSpec().getAdditionalCaCerts().getSecretRef())) {
+      return true;
+    }
+    return wasModuleDataSecretUpdated(gerrit, context);
+  }
+
+  private boolean wasSecretUpdated(Gerrit gerrit, Context<Gerrit> context, String secretName) {
+    if (secretName == null || secretName.isBlank()) {
+      return false;
+    }
+    Optional<Secret> secret =
         Optional.ofNullable(
             context
                 .getClient()
@@ -483,8 +525,8 @@ public class GerritStatefulSet
                 .inNamespace(gerrit.getMetadata().getNamespace())
                 .withName(secretName)
                 .get());
-    if (gerritSecret.isPresent()) {
-      String secVersion = gerritSecret.get().getMetadata().getResourceVersion();
+    if (secret.isPresent()) {
+      String secVersion = secret.get().getMetadata().getResourceVersion();
       if (!secVersion.equals(gerrit.getStatus().getAppliedSecretVersions().get(secretName))) {
         logger.atFine().log(
             "Looking up Secret: %s; Installed secret resource version: %s; Resource version known to Gerrit: %s",
@@ -492,8 +534,7 @@ public class GerritStatefulSet
         return true;
       }
     }
-
-    return wasModuleDataSecretUpdated(gerrit, context);
+    return false;
   }
 
   public boolean wasModuleDataSecretUpdated(Gerrit gerrit, Context<Gerrit> context) {
