@@ -9,6 +9,7 @@ on:
 
 permissions:
   contents: read
+  pull-requests: write
 
 jobs:
   operator-tests:
@@ -35,3 +36,13 @@ jobs:
       - name: Run operator tests
         working-directory: operator
         run: mvn -B -ntp test -Dskip.docker.build=true
+
+      # Report the result on the PR so it is visible without Actions access.
+      - name: Comment result on PR
+        if: always() && github.ref == 'refs/heads/feature/additional-ca-certs'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          JOB_STATUS: ${{ job.status }}
+        run: |
+          gh pr comment 1 --repo "$GITHUB_REPOSITORY" \
+            --body "Operator tests for $GITHUB_SHA: **$JOB_STATUS** (run $GITHUB_RUN_ID)"
