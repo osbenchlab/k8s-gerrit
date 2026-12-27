@@ -19,6 +19,13 @@ spec:
           properties:
             spec:
               properties:
+                additionalCaCerts:
+                  properties:
+                    key:
+                      type: string
+                    secretRef:
+                      type: string
+                  type: object
                 affinity:
                   properties:
                     nodeAffinity:
@@ -929,13 +936,6 @@ spec:
                   type: array
                 updatePartition:
                   type: integer
-                additionalCaCerts:
-                  properties:
-                    key:
-                      type: string
-                    secretRef:
-                      type: string
-                  type: object
               type: object
             status:
               properties:
