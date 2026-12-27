@@ -20,6 +20,7 @@ import static com.google.gerrit.k8s.operator.gerrit.GerritReconciler.GERRIT_SERV
 import com.google.common.flogger.FluentLogger;
 import com.google.gerrit.k8s.operator.api.model.gerrit.Gerrit;
 import com.google.gerrit.k8s.operator.api.model.gerrit.GerritStatus;
+import com.google.gerrit.k8s.operator.components.AdditionalCaCerts;
 import com.google.gerrit.k8s.operator.gerrit.dependent.FluentBitConfigMap;
 import com.google.gerrit.k8s.operator.gerrit.dependent.GerritConfigMap;
 import com.google.gerrit.k8s.operator.gerrit.dependent.GerritHeadlessService;
@@ -188,6 +189,23 @@ public class GerritReconciler implements Reconciler<Gerrit>, EventSourceInitiali
       }
     }
 
+    // Additional CA certificates secret
+    if (AdditionalCaCerts.isEnabled(gerrit.getSpec().getAdditionalCaCerts())) {
+      String additionalCaCertsSecretName = gerrit.getSpec().getAdditionalCaCerts().getSecretRef();
+      Optional<Secret> additionalCaCertsSecret =
+          Optional.ofNullable(
+              client
+                  .secrets()
+                  .inNamespace(gerrit.getMetadata().getNamespace())
+                  .withName(additionalCaCertsSecretName)
+                  .get());
+      if (additionalCaCertsSecret.isPresent()) {
+        secretVersions.put(
+            additionalCaCertsSecretName,
+            additionalCaCertsSecret.get().getMetadata().getResourceVersion());
+      }
+    }
+
     // GerritModuleData secrets
     for (String secretName : gerrit.getModuleDataSecretNames()) {
       secretVersions.put(
@@ -218,13 +236,23 @@ public class GerritReconciler implements Reconciler<Gerrit>, EventSourceInitiali
           .getPrimaryCache()
           .list(
               gerrit ->
-                  isGerritSecretConfig(gerrit, secret) || isGerritModuleDataSecret(gerrit, secret))
+                  isGerritSecretConfig(gerrit, secret)
+                      || isAdditionalCaCertsSecret(gerrit, secret)
+                      || isGerritModuleDataSecret(gerrit, secret))
           .map(ResourceID::fromResource)
           .collect(Collectors.toSet());
     }
 
     private boolean isGerritSecretConfig(Gerrit gerrit, Secret secret) {
-      return gerrit.getSpec().getSecretRef().equals(secret.getMetadata().getName());
+      return secret.getMetadata().getName().equals(gerrit.getSpec().getSecretRef());
+    }
+
+    private boolean isAdditionalCaCertsSecret(Gerrit gerrit, Secret secret) {
+      return AdditionalCaCerts.isEnabled(gerrit.getSpec().getAdditionalCaCerts())
+          && secret
+              .getMetadata()
+              .getName()
+              .equals(gerrit.getSpec().getAdditionalCaCerts().getSecretRef());
     }
 
     private boolean isGerritModuleDataSecret(Gerrit gerrit, Secret secret) {

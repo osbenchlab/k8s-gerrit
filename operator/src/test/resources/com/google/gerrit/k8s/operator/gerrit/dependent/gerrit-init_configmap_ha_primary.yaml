@@ -1,7 +1,6 @@
 apiVersion: v1
 data:
   gerrit-init.yaml: |
-    caCertPath: "/var/config/ca.crt"
     pluginCacheEnabled: false
     pluginCacheDir: "/var/mnt/plugin_cache"
     plugins:

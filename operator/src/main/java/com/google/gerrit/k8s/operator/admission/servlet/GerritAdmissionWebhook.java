@@ -43,6 +43,9 @@ public class GerritAdmissionWebhook extends ValidatingAdmissionWebhookServlet {
   public static final String NO_REFDB_CONFIGURED_MSG =
       "A Ref-Database is required to horizontally scale a primary Gerrit: .spec.refdb.database != NONE";
 
+  public static final String ADDITIONAL_CA_CERTS_NO_SECRET_REF_MSG =
+      "additionalCaCerts requires a secretRef: .spec.additionalCaCerts.secretRef";
+
   public static final String NO_EVENTS_BROKER_CONFIGURED_MSG =
       "An events-broker is required to run Gerrit in multisite mode: .spec.eventsBroker.brokerType != NONE";
 
@@ -68,6 +71,14 @@ public class GerritAdmissionWebhook extends ValidatingAdmissionWebhookServlet {
       return new StatusBuilder()
           .withCode(HttpServletResponse.SC_BAD_REQUEST)
           .withMessage(e.getMessage())
+          .build();
+    }
+
+    if (gerrit.getSpec().getAdditionalCaCerts() != null
+        && !gerrit.getSpec().getAdditionalCaCerts().isEnabled()) {
+      return new StatusBuilder()
+          .withCode(HttpServletResponse.SC_BAD_REQUEST)
+          .withMessage(ADDITIONAL_CA_CERTS_NO_SECRET_REF_MSG)
           .build();
     }
 

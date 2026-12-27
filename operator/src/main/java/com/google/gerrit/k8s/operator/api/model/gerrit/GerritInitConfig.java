@@ -14,13 +14,16 @@
 
 package com.google.gerrit.k8s.operator.api.model.gerrit;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.google.gerrit.k8s.operator.Constants.ClusterMode;
 import java.util.List;
 import java.util.Objects;
 
 public class GerritInitConfig {
-  private String caCertPath = "/var/config/ca.crt";
+  @JsonInclude(JsonInclude.Include.NON_NULL)
+  private String caCertPath;
+
   private boolean pluginCacheEnabled;
   private String pluginCacheDir = "/var/mnt/plugins";
   private List<GerritPlugin> plugins;

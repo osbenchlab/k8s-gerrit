@@ -16,6 +16,7 @@ package com.google.gerrit.k8s.operator.api.model.cluster;
 
 import com.google.gerrit.k8s.operator.api.model.gerrit.GerritTemplate;
 import com.google.gerrit.k8s.operator.api.model.receiver.ReceiverTemplate;
+import com.google.gerrit.k8s.operator.api.model.shared.AdditionalCaCertsConfig;
 import com.google.gerrit.k8s.operator.api.model.shared.ContainerImageConfig;
 import com.google.gerrit.k8s.operator.api.model.shared.EventsBrokerConfig;
 import com.google.gerrit.k8s.operator.api.model.shared.FluentBitSidecarConfig;
@@ -40,6 +41,7 @@ public class GerritClusterSpec {
   private ReceiverTemplate receiver;
   private FluentBitSidecarConfig fluentBitSidecar = new FluentBitSidecarConfig();
   private ScheduledTasks scheduledTasks = new ScheduledTasks();
+  private AdditionalCaCertsConfig additionalCaCerts;
 
   public GerritStorageConfig getStorage() {
     return storage;
@@ -129,9 +131,18 @@ public class GerritClusterSpec {
     this.scheduledTasks = scheduledTasks;
   }
 
+  public AdditionalCaCertsConfig getAdditionalCaCerts() {
+    return additionalCaCerts;
+  }
+
+  public void setAdditionalCaCerts(AdditionalCaCertsConfig additionalCaCerts) {
+    this.additionalCaCerts = additionalCaCerts;
+  }
+
   @Override
   public int hashCode() {
     return Objects.hash(
+        additionalCaCerts,
         containerImages,
         eventsBroker,
         fluentBitSidecar,
@@ -151,7 +162,8 @@ public class GerritClusterSpec {
     if (obj == null) return false;
     if (getClass() != obj.getClass()) return false;
     GerritClusterSpec other = (GerritClusterSpec) obj;
-    return Objects.equals(containerImages, other.containerImages)
+    return Objects.equals(additionalCaCerts, other.additionalCaCerts)
+        && Objects.equals(containerImages, other.containerImages)
         && Objects.equals(eventsBroker, other.eventsBroker)
         && Objects.equals(fluentBitSidecar, other.fluentBitSidecar)
         && Objects.equals(gerrits, other.gerrits)
@@ -188,6 +200,8 @@ public class GerritClusterSpec {
         + fluentBitSidecar
         + ", scheduledTasks="
         + scheduledTasks
+        + ", additionalCaCerts="
+        + additionalCaCerts
         + "]";
   }
 }

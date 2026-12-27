@@ -28,6 +28,7 @@ import com.google.gerrit.k8s.operator.OperatorContext;
 import com.google.gerrit.k8s.operator.api.model.gerrit.Gerrit;
 import com.google.gerrit.k8s.operator.api.model.gerrit.GerritInitConfig;
 import com.google.gerrit.k8s.operator.cluster.GerritClusterLabelFactory;
+import com.google.gerrit.k8s.operator.components.AdditionalCaCerts;
 import com.google.gerrit.k8s.operator.util.CRUDReconcileAddKubernetesDependentResource;
 import io.fabric8.kubernetes.api.model.ConfigMap;
 import io.fabric8.kubernetes.api.model.ConfigMapBuilder;
@@ -69,6 +70,9 @@ public class GerritInitConfigMap
     config.setPluginCacheEnabled(gerrit.getSpec().getStorage().getPluginCache().isEnabled());
     config.setPluginCacheDir(PLUGIN_CACHE_MOUNT_PATH);
     config.setHighlyAvailable(gerrit.getSpec().isHighlyAvailablePrimary());
+    if (AdditionalCaCerts.isEnabled(gerrit.getSpec().getAdditionalCaCerts())) {
+      config.setCaCertPath(AdditionalCaCerts.CA_BUNDLE_PATH);
+    }
 
     switch (gerrit.getSpec().getRefdb().getDatabase()) {
       case ZOOKEEPER:

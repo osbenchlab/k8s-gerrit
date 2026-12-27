@@ -366,7 +366,9 @@ These options are:
 
 - `container.javaOptions = -Djavax.net.ssl.trustStore`
 
-    The keystore will be mounted to `/var/gerrit/etc/keystore`.
+    The keystore will be mounted to `/var/gerrit/etc/keystore`. If
+    `additionalCaCerts` is configured (see below), a merged truststore
+    generated at pod startup is used instead.
 
 - `container.replica`
 
@@ -398,6 +400,52 @@ These options are:
 
     Since the container port for SSH is fixed, this will be set automatically.
     If no SSH port is configured in the service, the SSHD is disabled.
+
+### Additional CA certificates
+
+If Gerrit needs to talk to services that use certificates issued by a
+private CA (for example an internal plugin repository, an LDAP server or a
+remote index backend), the CA certificates can be provided in a Secret and
+referenced via `additionalCaCerts`. The value can be set on the
+GerritCluster as a default for all Gerrit instances, or on an individual
+Gerrit template to override the cluster default:
+
+```yaml
+apiVersion: "gerritoperator.google.com/v1beta21"
+kind: GerritCluster
+metadata:
+  name: gerrit
+spec:
+  additionalCaCerts:
+    secretRef: corp-ca
+    # key: ca.crt   # key in the secret holding the PEM bundle (default: ca.crt)
+  gerrits:
+  - metadata:
+      name: gerrit
+    spec:
+      # ...
+```
+
+The secret must contain one or more CA certificates in PEM format. At pod
+startup a `cert-init` init container merges them with the public CA
+certificates shipped in the container images, so public CAs remain trusted.
+The merged trust anchors are used by Java (Gerrit itself and the
+`gerrit.war init`/reindex processes), by Python in the gerrit-init container
+(plugin downloads, remote index checks), and by `curl` and `git` in both the
+gerrit and gerrit-init containers. The indexer job uses the same setup.
+Updating the secret restarts the Gerrit pods so the merged bundle and
+truststore are regenerated.
+
+Note that this replaces the legacy `/var/gerrit/etc/keystore` truststore for
+the Gerrit Java process while `additionalCaCerts` is configured.
+
+If the remote index backend (Elasticsearch/OpenSearch) requires
+authentication, set `elasticsearch.username`/`elasticsearch.password` (or the
+`opensearch.*` equivalents) either in `remoteIndexConfig.config` or, to keep
+the password out of the CustomResource, in a `secure.config` file provided
+through the Gerrit secret. The credentials are used both by Gerrit itself and
+by the gerrit-init container when it checks which indices already exist
+before deciding whether to reindex.
 
 ## Feature toggles
 
