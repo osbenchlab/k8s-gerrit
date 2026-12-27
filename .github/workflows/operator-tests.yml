@@ -37,6 +37,15 @@ jobs:
         working-directory: operator
         run: mvn -B -ntp test -Dskip.docker.build=true
 
+      # package regenerates crd/current and the CRD helm chart; fail if the
+      # committed copies do not match the generated ones.
+      - name: Verify generated CRDs and helm chart are up to date
+        run: |
+          cd operator
+          mvn -B -ntp package -DskipTests -Dskip.docker.build=true
+          cd ..
+          git diff --exit-code -- crd helm-charts/gerrit-operator-crds
+
       # Report the result on the PR so it is visible without Actions access.
       - name: Comment result on PR
         if: always() && github.ref == 'refs/heads/feature/additional-ca-certs'
