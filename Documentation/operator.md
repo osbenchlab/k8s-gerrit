@@ -439,6 +439,14 @@ truststore are regenerated.
 Note that this replaces the legacy `/var/gerrit/etc/keystore` truststore for
 the Gerrit Java process while `additionalCaCerts` is configured.
 
+If the remote index backend (Elasticsearch/OpenSearch) requires
+authentication, set `elasticsearch.username`/`elasticsearch.password` (or the
+`opensearch.*` equivalents) either in `remoteIndexConfig.config` or, to keep
+the password out of the CustomResource, in a `secure.config` file provided
+through the Gerrit secret. The credentials are used both by Gerrit itself and
+by the gerrit-init container when it checks which indices already exist
+before deciding whether to reindex.
+
 ## Feature toggles
 
 This section is dedicated to explain what are the feature toggles and how to set each one of them.

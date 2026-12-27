@@ -178,12 +178,36 @@ class GerritRemoteIndexer(GerritAbstractReindexer):
         engine_config["server"] = gerrit_config.get(
             f"{index_type}.server", default=""
         ).lower()
+        # Credentials may be in gerrit.config (e.g. via remoteIndexConfig.config)
+        # or in secure.config (mounted from the Gerrit secret); secure.config
+        # wins, mirroring how Gerrit merges the two files.
+        username = gerrit_config.get(f"{index_type}.username")
+        password = gerrit_config.get(f"{index_type}.password")
+        secure_config_path = os.path.join(SITE_PATH, "etc", "secure.config")
+        if os.path.exists(secure_config_path):
+            secure_config = git.GitConfigParser(secure_config_path)
+            username = secure_config.get(f"{index_type}.username", default=username)
+            password = secure_config.get(f"{index_type}.password", default=password)
+        if password and not username and index_type == "elasticsearch":
+            # Same default as the index-elasticsearch plugin.
+            username = "elastic"
+        engine_config["auth"] = (username, password) if username and password else None
+        if password and not engine_config["auth"]:
+            LOG.warning(
+                "%s.password is set but %s.username is missing; "
+                "querying indices without authentication.",
+                index_type,
+                index_type,
+            )
         return engine_config
 
     def _get_indices(self):
         engine_config = self._get_config()
         url = f"{engine_config['server']}/{engine_config['prefix']}*"
-        response = requests.get(url, verify=self.init_config.ca_cert_path)
+        response = requests.get(
+            url, verify=self.init_config.ca_cert_path, auth=engine_config["auth"]
+        )
+        response.raise_for_status()
 
         es_indices = {}
         for index, _ in response.json().items():
